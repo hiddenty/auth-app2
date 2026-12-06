@@ -1,0 +1,42 @@
+name: auth-app
+
+services:
+  mongo:
+    image: mongo:8.0.38
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Catches every email the app sends; read them at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  api:
+    build: ./server
+    env_file: .env
+    environment:
+      MONGO_URL: mongodb://mongo:27017/auth_app
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  web:
+    build: ./client
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
